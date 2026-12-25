@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Document Management</title>
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Document Management</h1>
+      <p>Upload, organise and track versions of company documents</p>
+    </header>
+    <main>
+      <p id="msg" role="status"></p>
+
+      <section>
+        <h2>Upload document</h2>
+        <input type="file" id="file" accept=".pdf,.docx,.txt,.csv" />
+        <select id="upCategory"></select>
+        <button id="upload" class="primary">Upload</button>
+        <div>
+          <label
+            >Or choose a folder
+            <input type="file" id="folder" webkitdirectory multiple
+          /></label>
+          <ul id="fileList"></ul>
+          <button id="uploadFolder" class="primary">Upload folder</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Categories</h2>
+        <input id="catName" placeholder="New category name" />
+        <button id="addCat" class="primary">Add category</button>
+        <div id="cats"></div>
+      </section>
+
+      <section class="wide">
+        <h2>Documents</h2>
+        <input id="search" placeholder="Search by name" />
+        <select id="fCategory"></select>
+        <select id="fType">
+          <option value="">All file types</option>
+          <option>pdf</option>
+          <option>docx</option>
+          <option>txt</option>
+          <option>csv</option>
+        </select>
+        <label>From <input type="date" id="from" /></label>
+        <label>To <input type="date" id="to" /></label>
+        <button id="apply" class="primary">Search</button>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Category</th>
+                <th>Latest file</th>
+                <th>Status</th>
+                <th>Action</th>
+                <th>File size</th>
+                <th>Download</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <button id="prev">Previous</button> <span id="pageInfo"></span>
+        <button id="next">Next</button>
+      </section>
+    </main>
+    <input type="file" id="versionFile" accept=".pdf,.docx,.txt,.csv" hidden />
+
+    <script src="js/script.js"></script>
+  </body>
+</html>
