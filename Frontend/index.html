@@ -5,81 +5,123 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Document Management</title>
     <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/app.css" />
   </head>
   <body>
-    <header>
-      <h1>Document Management</h1>
-      <p>Upload, organise and track versions of company documents</p>
-    </header>
-    <main>
-      <p id="msg" role="status"></p>
-
+    <div id="login" class="auth" hidden>
       <section>
-        <h2>Upload document</h2>
-        <p>
-          <label
-            >Files
-            <input type="file" id="file" accept=".pdf,.docx,.txt,.csv" multiple
-          /></label>
-        </p>
-        <p>
-          <label
-            >Or folder <input type="file" id="folder" webkitdirectory multiple
-          /></label>
-        </p>
-        <ul id="fileList"></ul>
-        <label
-          >Default category
-          <select id="upCategory"></select
-        ></label>
-        <button id="upload" class="primary">Upload</button>
+        <h2>Document Management</h2>
+        <input id="username" placeholder="Username" />
+        <input id="password" type="password" placeholder="Password" />
+        <button id="loginBtn" class="primary">Log in</button>
+        <p id="loginMsg" role="status"></p>
+        <a href="register.html">Create an account</a>
       </section>
-
-      <section>
-        <h2>Categories</h2>
-        <input id="catName" placeholder="New category name" />
-        <button id="addCat" class="primary">Add category</button>
-        <div id="cats"></div>
-      </section>
-
-      <section class="wide">
-        <h2>Documents</h2>
-        <input id="search" placeholder="Search by name" />
-        <select id="fCategory"></select>
-        <select id="fType">
-          <option value="">All file types</option>
-          <option>pdf</option>
-          <option>docx</option>
-          <option>txt</option>
-          <option>csv</option>
-        </select>
-        <label>From <input type="date" id="from" /></label>
-        <label>To <input type="date" id="to" /></label>
-        <button id="apply" class="primary">Search</button>
-        <button id="clear" hidden>✕ Clear</button>
-        <div class="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Name</th>
-                <th>Category</th>
-                <th>Latest file</th>
-                <th>Status</th>
-                <th>Action</th>
-                <th>File size</th>
-                <th>Download</th>
-              </tr>
-            </thead>
-            <tbody id="rows"></tbody>
-          </table>
+    </div>
+    <div id="app" class="shell" hidden>
+      <aside>
+        <strong>DocManager</strong>
+        <nav>
+          <a href="#dashboard">Dashboard</a><a href="#documents">Documents</a
+          ><a href="#upload">Upload</a><a href="#categories">Categories</a
+          ><a href="#trash">Trash</a><a href="#activity">Activity</a>
+        </nav>
+        <button id="logout">Log out</button>
+      </aside>
+      <main>
+        <h1 id="title"></h1>
+        <p id="msg" role="status"></p>
+        <div class="page" id="page-dashboard" hidden>
+          <div id="stats" class="cards"></div>
+          <section>
+            <h2>Documents per category</h2>
+            <div id="perCategory"></div>
+          </section>
         </div>
-        <button id="prev">Previous</button> <span id="pageInfo"></span>
-        <button id="next">Next</button>
-      </section>
-    </main>
+        <div class="page" id="page-documents" hidden>
+          <section class="wide">
+            <h2>Documents</h2>
+            <input id="search" placeholder="Search by name" />
+            <select id="fCategory"></select>
+            <select id="fType">
+              <option value="">All file types</option>
+              <option>pdf</option>
+              <option>docx</option>
+              <option>txt</option>
+              <option>csv</option>
+            </select>
+            <label>From <input type="date" id="from" /></label>
+            <label>To <input type="date" id="to" /></label>
+            <button id="apply" class="primary">Search</button>
+            <button id="clear" hidden>✕ Clear</button>
+            <div class="scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Category</th>
+                    <th>Latest file</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                    <th>File size</th>
+                    <th>Download</th>
+                  </tr>
+                </thead>
+                <tbody id="rows"></tbody>
+              </table>
+            </div>
+            <button id="prev">Previous</button> <span id="pageInfo"></span>
+            <button id="next">Next</button>
+          </section>
+        </div>
+        <div class="page" id="page-upload" hidden>
+          <section>
+            <h2>Upload document</h2>
+            <p>
+              <label
+                >Files
+                <input
+                  type="file"
+                  id="file"
+                  accept=".pdf,.docx,.txt,.csv"
+                  multiple
+              /></label>
+            </p>
+            <p>
+              <label
+                >Or folder
+                <input type="file" id="folder" webkitdirectory multiple
+              /></label>
+            </p>
+            <ul id="fileList"></ul>
+            <label
+              >Default category
+              <select id="upCategory"></select
+            ></label>
+            <button id="upload" class="primary">Upload</button>
+          </section>
+        </div>
+        <div class="page" id="page-categories" hidden>
+          <section>
+            <h2>Categories</h2>
+            <input id="catName" placeholder="New category name" />
+            <button id="addCat" class="primary">Add category</button>
+            <div id="cats"></div>
+          </section>
+        </div>
+        <div class="page" id="page-trash" hidden>
+          <section>
+            <p class="hint">Deleted files are kept for 30 days.</p>
+            <div id="trashList"></div>
+          </section>
+        </div>
+        <div class="page" id="page-activity" hidden>
+          <section><div id="activityList"></div></section>
+        </div>
+      </main>
+    </div>
     <input type="file" id="versionFile" accept=".pdf,.docx,.txt,.csv" hidden />
-
     <script src="js/script.js"></script>
     <script src="js/extra.js"></script>
   </body>

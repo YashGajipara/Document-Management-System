@@ -8,32 +8,36 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from app.config import UPLOAD_DIR
 from app.database import get_db
-from app.models.document import Activity, Category, Document, DocumentVersion
+from app.models.document import Activity, Category, Document, DocumentVersion, User
 from app.routers.documents import find_document
 
 load_dotenv()
 SECRET = os.environ["SECRET_KEY"].encode()
-PASSWORDS = {"admin": os.environ["ADMIN_PASSWORD"], "user": os.environ["USER_PASSWORD"]}
+
+def hash_password(password: str, salt: bytes) -> str:
+    return hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1).hex()
 
 def sign(text: str) -> str:
     return hmac.new(SECRET, text.encode(), hashlib.sha256).hexdigest()
 
-def current_role(request: Request) -> str:
+def current_user(request: Request) -> tuple[str, str]:
     try:
-        role, expires, signature = request.cookies["session"].split(".")
-        if hmac.compare_digest(signature, sign(f"{role}.{expires}")) and int(expires) > time.time():
-            return role
+        name, role, expires, signature = request.cookies["session"].split(".")
+        expected = sign(f"{name}.{role}.{expires}")
+        if hmac.compare_digest(signature, expected) and int(expires) > time.time():
+            return name, role
     except (KeyError, ValueError, TypeError):
         pass
     raise HTTPException(401, "Please log in")
 
-def guard(request: Request, role: str = Depends(current_role), db: Session = Depends(get_db)):
+def guard(request: Request, user: tuple = Depends(current_user), db: Session = Depends(get_db)):
+    name, role = user
     if request.method == "DELETE" and role != "admin":
         raise HTTPException(403, "Only admin can delete")
     yield
     path = request.url.path
     if request.method != "GET" or path.endswith(("/download", "/preview")):
-        db.add(Activity(user=role, action=f"{request.method} {path}"))
+        db.add(Activity(user=name, action=f"{request.method} {path}"))
         db.commit()
 
 auth = APIRouter(tags=["Login"])
@@ -43,17 +47,33 @@ class Login(BaseModel):
     username: str
     password: str
 
+class Register(BaseModel):
+    username: str = Field(min_length=3, max_length=30, pattern="^[A-Za-z0-9_]+$")
+    password: str = Field(min_length=8, max_length=100)
+
 class Text(BaseModel):
     text: str = Field(max_length=200)
 
+@auth.post("/register", status_code=201)
+def register(data: Register, db: Session = Depends(get_db)):
+    if db.scalar(select(User).where(User.username == data.username)):
+        raise HTTPException(409, "Username already taken")
+    salt = os.urandom(16)
+    stored = f"{salt.hex()}:{hash_password(data.password, salt)}"
+    db.add(User(username=data.username, password_hash=stored))
+    db.commit()
+    return {"username": data.username}
+
 @auth.post("/login")
-def login(data: Login, response: Response):
-    expected = PASSWORDS.get(data.username)
-    if not expected or not hmac.compare_digest(data.password.encode(), expected.encode()):
-        raise HTTPException(401, "Wrong username or password")
-    value = f"{data.username}.{int(time.time()) + 8 * 3600}"
-    response.set_cookie("session", f"{value}.{sign(value)}", httponly=True, samesite="lax")
-    return {"role": data.username}
+def login(data: Login, response: Response, db: Session = Depends(get_db)):
+    user = db.scalar(select(User).where(User.username == data.username))
+    if user:
+        salt, saved = user.password_hash.split(":")
+        if hmac.compare_digest(hash_password(data.password, bytes.fromhex(salt)), saved):
+            value = f"{user.username}.{user.role}.{int(time.time()) + 8 * 3600}"
+            response.set_cookie("session", f"{value}.{sign(value)}", httponly=True, samesite="lax")
+            return {"username": user.username, "role": user.role}
+    raise HTTPException(401, "Wrong username or password")
 
 @auth.post("/logout", status_code=204)
 def logout(response: Response):

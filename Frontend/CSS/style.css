@@ -195,12 +195,17 @@ td a {
   justify-content: space-between;
   gap: 8px;
 }
-
-
-header input {
-  color: #000;
-}
-
+header input,
 header button {
   color: #000;
+}
+header a {
+  color: #fff;
+}
+
+#logout,
+#logout:hover {
+  color: #ffffff;
+  background: transparent;
+  border: 1px solid #ffffff;
 }

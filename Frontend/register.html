@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Register</title>
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/app.css" />
+  </head>
+  <body>
+    <main class="auth">
+      <section class="wide">
+        <h2>Create account</h2>
+        <p><input id="username" placeholder="Username" /></p>
+        <p>
+          <input
+            id="password"
+            type="password"
+            placeholder="Password (8+ characters)"
+          />
+        </p>
+        <p>
+          <input id="confirm" type="password" placeholder="Confirm password" />
+        </p>
+        <button id="register" class="primary">Register</button>
+        <p id="msg" role="status"></p>
+        <a href="index.html">Back to login</a>
+      </section>
+    </main>
+    <script src="js/register.js"></script>
+  </body>
+</html>

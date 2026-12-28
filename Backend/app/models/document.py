@@ -37,3 +37,10 @@ class Activity(Base):
     user: Mapped[str]
     action: Mapped[str]
     at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    username: Mapped[str] = mapped_column(unique=True)
+    password_hash: Mapped[str]
+    role: Mapped[str] = mapped_column(default="user", server_default="user")
