@@ -16,6 +16,7 @@ from datetime import date, timedelta
 from fastapi import Query
 from sqlalchemy import func
 from app.schemas.document import DocumentPage
+from app.validation import Id, FilterDate, MAX_INT
 
 router = APIRouter(prefix="/documents", tags=["Documents"])
 
@@ -43,12 +44,12 @@ def find_document(document_id: int, db: Session):
 @router.get("", response_model=DocumentPage)
 def list_documents(
     search: str | None = None,
-    category_id: int | None = None,
+    category_id: int | None = Query(None, ge=1, le=MAX_INT),
     file_type: str | None = None,
-    uploaded_from: date | None = None,
-    uploaded_to: date | None = None,
-    page: int = Query(1, ge=1),
-    size: int = Query(10, ge=1, le=100),
+    uploaded_from: FilterDate = None,
+    uploaded_to: FilterDate = None,
+    page: int = Query(1, ge=1, le=MAX_INT),
+    size: int = Query(10, ge=1, le=100),    
     db: Session = Depends(get_db),
 ):
     query = select(Document)
@@ -56,7 +57,7 @@ def list_documents(
         query = query.where(Document.name.icontains(search, autoescape=True))
     if category_id is not None:
         query = query.where(Document.category_id == category_id)
-    if file_type:  # checks the latest version only
+    if file_type: 
         latest = (select(DocumentVersion.document_id,
                          func.max(DocumentVersion.version_number).label("number"))
                   .group_by(DocumentVersion.document_id).subquery())
@@ -67,8 +68,10 @@ def list_documents(
                  .where(DocumentVersion.file_type == "." + file_type.lower().lstrip(".")))
     if uploaded_from:
         query = query.where(Document.created_at >= uploaded_from)
-    if uploaded_to:  # includes the whole day
+    if uploaded_to: 
         query = query.where(Document.created_at < uploaded_to + timedelta(days=1))
+    if uploaded_from and uploaded_to and uploaded_from > uploaded_to:
+        raise HTTPException(400, "uploaded_from cannot be after uploaded_to")
 
     total = db.scalar(select(func.count()).select_from(query.subquery()))
     items = db.scalars(query.order_by(Document.id)
@@ -76,13 +79,13 @@ def list_documents(
     return {"total": total, "page": page, "size": size, "items": items}
 
 @router.get("/{document_id}", response_model=DocumentOut)
-def get_document(document_id: int, db: Session = Depends(get_db)):
+def get_document(document_id: Id, db: Session = Depends(get_db)):
     return find_document(document_id, db)
 
 @router.patch("/{document_id}", response_model=DocumentOut)
-def update_document(document_id: int, data: DocumentUpdate, db: Session = Depends(get_db)):
+def update_document(document_id: Id, data: DocumentUpdate, db: Session = Depends(get_db)):
     document = find_document(document_id, db)
-    changes = data.model_dump(exclude_unset=True)  # only the fields you sent
+    changes = data.model_dump(exclude_unset=True) 
     category_id = changes.get("category_id")
     if category_id is not None and not db.get(Category, category_id):
         raise HTTPException(404, "Category not found")
@@ -92,7 +95,7 @@ def update_document(document_id: int, data: DocumentUpdate, db: Session = Depend
     return document
 
 @router.delete("/{document_id}", status_code=204)
-def delete_document(document_id: int, db: Session = Depends(get_db)):
+def delete_document(document_id: Id, db: Session = Depends(get_db)):
     document = find_document(document_id, db)
     filenames = [v.stored_filename for v in document.versions]
     db.delete(document)
@@ -101,7 +104,7 @@ def delete_document(document_id: int, db: Session = Depends(get_db)):
         (UPLOAD_DIR / name).unlink(missing_ok=True)
 
 @router.get("/{document_id}/download")
-def download_document(document_id: int, db: Session = Depends(get_db)):
+def download_document(document_id: Id, db: Session = Depends(get_db)):
     document = find_document(document_id, db)
     latest = max(document.versions, key=lambda v: v.version_number)
     path = UPLOAD_DIR / latest.stored_filename
@@ -111,7 +114,7 @@ def download_document(document_id: int, db: Session = Depends(get_db)):
     return FileResponse(path, filename=filename)
 
 @router.post("/{document_id}/versions", status_code=201, response_model=VersionOut)
-def upload_version(document_id: int, file: UploadFile, db: Session = Depends(get_db)):
+def upload_version(document_id: Id, file: UploadFile, db: Session = Depends(get_db)):
     document = find_document(document_id, db)
     latest = max(v.version_number for v in document.versions)
     version = DocumentVersion(
@@ -125,17 +128,17 @@ def upload_version(document_id: int, file: UploadFile, db: Session = Depends(get
     return version
 
 @router.get("/{document_id}/versions", response_model=list[VersionOut])
-def version_history(document_id: int, db: Session = Depends(get_db)):
+def version_history(document_id: Id, db: Session = Depends(get_db)):
     document = find_document(document_id, db)
     return sorted(document.versions, key=lambda v: v.version_number, reverse=True)
 
 @router.get("/{document_id}/versions/latest", response_model=VersionOut)
-def latest_version(document_id: int, db: Session = Depends(get_db)):
+def latest_version(document_id: Id, db: Session = Depends(get_db)):
     document = find_document(document_id, db)
     return max(document.versions, key=lambda v: v.version_number)
 
 @router.get("/{document_id}/versions/{version_number}/download")
-def download_version(document_id: int, version_number: int, db: Session = Depends(get_db)):
+def download_version(document_id: Id, version_number: Id, db: Session = Depends(get_db)):
     document = find_document(document_id, db)
     for v in document.versions:
         if v.version_number == version_number:

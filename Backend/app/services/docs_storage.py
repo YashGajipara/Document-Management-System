@@ -9,6 +9,8 @@ def save_file(file: UploadFile) -> str:
         raise HTTPException(400, "File type not allowed")
     if file.size > MAX_FILE_SIZE:
         raise HTTPException(413, "File too large")
+    if file.size == 0:
+        raise HTTPException(400, "File is empty")
 
     UPLOAD_DIR.mkdir(exist_ok=True)
     stored_name = f"{uuid.uuid4()}{ext}"

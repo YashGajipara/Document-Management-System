@@ -22,7 +22,7 @@ class DocumentOut(BaseModel):
 class DocumentUpdate(BaseModel):
     name: str = Field(None, min_length=1)
     status: Literal["active", "archived"] = None    
-    category_id: int | None = None 
+    category_id: int | None = Field(None, ge=1, le=2_147_483_647)
 
 
 class DocumentPage(BaseModel):
