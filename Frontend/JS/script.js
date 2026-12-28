@@ -20,7 +20,7 @@ const button = (text, onclick) =>
   });
 
 async function api(url, method = "GET", body) {
-  const options = { method };
+  const options = { method, credentials: "include" };
   if (body instanceof FormData) options.body = body;
   else if (body) {
     options.body = JSON.stringify(body);
@@ -100,6 +100,7 @@ async function loadDocuments() {
   };
   for (const [key, id] of Object.entries(filters))
     if ($(id).value) params.set(key, $(id).value);
+  $("clear").hidden = [...params.keys()].length <= 2; // only page and size
 
   const data = await api("/documents?" + params);
   const pages = Math.max(1, Math.ceil(data.total / data.size));
@@ -151,7 +152,7 @@ function documentRow(d) {
         const status = d.status === "active" ? "archived" : "active";
         await api(`/documents/${d.id}`, "PATCH", { status });
       } else {
-        if (!confirm(`Delete "${d.name}" and all its versions?`)) return;
+        if (!confirm(`Delete "${d.name}" (it moves to Trash)?`)) return;
         await api(`/documents/${d.id}`, "DELETE");
       }
       await loadDocuments();
@@ -175,6 +176,14 @@ function documentRow(d) {
       openHistory.add(d.id);
       await showHistory(d.id, history);
     }),
+    el("a", "Preview", { href: `${API}/documents/${d.id}/preview`, target: "_blank" }),
+    button("Tags", async () => {
+      const text = prompt("Tags, separated by commas", d.tags);
+      if (text === null) return;
+      await api(`/documents/${d.id}/tags`, "PUT", { text });
+      await loadDocuments();
+    }),
+    el("span", d.tags ? `Tags: ${d.tags}` : ""),
     history,
   );
   if (openHistory.has(d.id)) run(() => showHistory(d.id, history));
@@ -224,6 +233,15 @@ async function showHistory(id, box) {
           href: `${API}/documents/${id}/versions/${v.version_number}/download`,
         }),
       );
+      line.append(
+        el("span", v.note ? ` Note: ${v.note} ` : " "),
+        button("Note", async () => {
+          const text = prompt("Version note", v.note);
+          if (text === null) return;
+          await api(`/documents/${id}/versions/${v.version_number}/note`, "PUT", { text });
+          await showHistory(id, box);
+        }),
+      );
       return line;
     }),
   );
@@ -236,32 +254,20 @@ async function refresh() {
 
 $("upload").onclick = () =>
   run(async () => {
-    const file = $("file").files[0];
-    if (!file) throw new Error("Choose a file first.");
-    const doc = await api("/documents", "POST", form(file));
-    const category = $("upCategory").value;
-    if (category)
-      await api(`/documents/${doc.id}`, "PATCH", {
-        category_id: Number(category),
-      });
-    $("file").value = "";
-    await loadDocuments();
-    $("msg").textContent = "Uploaded.";
-  });
-
-$("uploadFolder").onclick = () =>
-  run(async () => {
-    const files = [...$("folder").files];
-    if (!files.length) throw new Error("Choose a folder first.");
-    const category = $("upCategory").value;
+    const files = [...$("file").files, ...$("folder").files];
+    if (!files.length) throw new Error("Choose files or a folder first.");
+    const common = $("upCategory").value;
+    const picks = [...$("fileList").querySelectorAll("select")];
     const failed = [];
     let uploaded = 0;
-    $("uploadFolder").disabled = true;
+    $("upload").disabled = true;
     for (const [i, file] of files.entries()) {
       $("msg").textContent = `Uploading ${i + 1} of ${files.length}...`;
       try {
         const doc = await api("/documents", "POST", form(file));
         uploaded++;
+        const choice = picks[i]?.value ?? "default";
+        const category = choice === "default" ? common : choice;
         if (category) {
           await api(`/documents/${doc.id}`, "PATCH", {
             category_id: Number(category),
@@ -271,7 +277,8 @@ $("uploadFolder").onclick = () =>
         failed.push(`${file.name} (${e.message})`);
       }
     }
-    $("uploadFolder").disabled = false;
+    $("upload").disabled = false;
+    $("file").value = "";
     $("folder").value = "";
     $("fileList").replaceChildren();
     await loadDocuments();
@@ -280,12 +287,28 @@ $("uploadFolder").onclick = () =>
       (failed.length ? ` Problems: ${failed.join(", ")}` : "");
   });
 
-$("folder").onchange = () =>
-  $("fileList").replaceChildren(
-    ...[...$("folder").files].map((f) =>
-      el("li", short(f.name), { title: f.name }),
-    ),
-  );
+// Picking files clears the folder choice, and the other way round.
+for (const [id, other] of [
+  ["file", "folder"],
+  ["folder", "file"],
+]) {
+  $(id).onchange = () => {
+    $(other).value = "";
+    $("fileList").replaceChildren(
+      ...[...$(id).files].map((f) => {
+        const pick = el("select", undefined, {
+          ariaLabel: `Category for ${f.name}`,
+        });
+        fillSelect(pick, "No category");
+        pick.prepend(el("option", "Default category", { value: "default" }));
+        pick.value = "default";
+        const item = el("li");
+        item.append(el("span", short(f.name), { title: f.name }), pick);
+        return item;
+      }),
+    );
+  };
+}
 
 $("versionFile").onchange = () =>
   run(async () => {
@@ -307,6 +330,13 @@ $("addCat").onclick = () =>
 
 $("apply").onclick = () =>
   run(() => {
+    page = 1;
+    return loadDocuments();
+  });
+$("clear").onclick = () =>
+  run(() => {
+    for (const id of ["search", "fCategory", "fType", "from", "to"])
+      $(id).value = "";
     page = 1;
     return loadDocuments();
   });

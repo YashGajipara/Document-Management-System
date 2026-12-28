@@ -178,3 +178,29 @@ td a {
 .detail td {
   background: #f7f9fb;
 }
+#clear {
+  background: transparent;
+  border-color: transparent;
+}
+#clear:hover {
+  text-decoration: underline;
+}
+#fileList {
+  max-height: 240px;
+  padding: 0;
+}
+#fileList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+
+header input {
+  color: #000;
+}
+
+header button {
+  color: #000;
+}

@@ -6,6 +6,7 @@ from pydantic import Field
 class VersionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     version_number: int
+    note: str
     file_type: str
     file_size: int
     uploaded_at: datetime
@@ -14,6 +15,7 @@ class DocumentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
     name: str
+    tags: str
     category_id: int | None
     status: str
     created_at: datetime

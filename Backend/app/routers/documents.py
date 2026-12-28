@@ -17,6 +17,7 @@ from fastapi import Query
 from sqlalchemy import func
 from app.schemas.document import DocumentPage
 from app.validation import Id, FilterDate, MAX_INT
+from datetime import datetime
 
 router = APIRouter(prefix="/documents", tags=["Documents"])
 
@@ -52,9 +53,9 @@ def list_documents(
     size: int = Query(10, ge=1, le=100),    
     db: Session = Depends(get_db),
 ):
-    query = select(Document)
+    query = select(Document).where(Document.deleted_at.is_(None))
     if search:
-        query = query.where(Document.name.icontains(search, autoescape=True))
+        query = query.where(Document.name.icontains(search, autoescape=True) | Document.tags.icontains(search, autoescape=True))
     if category_id is not None:
         query = query.where(Document.category_id == category_id)
     if file_type: 
@@ -96,12 +97,8 @@ def update_document(document_id: Id, data: DocumentUpdate, db: Session = Depends
 
 @router.delete("/{document_id}", status_code=204)
 def delete_document(document_id: Id, db: Session = Depends(get_db)):
-    document = find_document(document_id, db)
-    filenames = [v.stored_filename for v in document.versions]
-    db.delete(document)
+    find_document(document_id, db).deleted_at = datetime.now()
     db.commit()
-    for name in filenames:
-        (UPLOAD_DIR / name).unlink(missing_ok=True)
 
 @router.get("/{document_id}/download")
 def download_document(document_id: Id, db: Session = Depends(get_db)):
@@ -115,7 +112,9 @@ def download_document(document_id: Id, db: Session = Depends(get_db)):
 
 @router.post("/{document_id}/versions", status_code=201, response_model=VersionOut)
 def upload_version(document_id: Id, file: UploadFile, db: Session = Depends(get_db)):
-    document = find_document(document_id, db)
+    document = db.get(Document, document_id, with_for_update=True)
+    if not document:
+        raise HTTPException(404, "Document not found")
     latest = max(v.version_number for v in document.versions)
     version = DocumentVersion(
         version_number=latest + 1,
